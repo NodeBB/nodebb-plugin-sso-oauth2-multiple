@@ -68,7 +68,8 @@ async function getStrategies(names, full) {
 			return;
 		}
 		strategy.name = names[idx];
-		strategy.enabled = strategy.enabled === 'true' || strategy.enabled === true;
+		strategy.enabled = strategy.enabled === 'true' || strategy.enabled === true || strategy.enabled === 1 || strategy.enabled === '1';
+		strategy.usePkce = strategy.usePkce === 'true' || strategy.usePkce === true || strategy.usePkce === 1 || strategy.usePkce === '1';
 		strategy.callbackUrl = `${nconf.get('url')}/auth/${names[idx]}/callback`;
 	});
 	return strategies.filter(Boolean);
@@ -87,12 +88,15 @@ OAuth.loadStrategies = async (strategies) => {
 		id: clientID,
 		secret: clientSecret,
 		callbackUrl: callbackURL,
+		usePkce,
 	}) => new passportOAuth({
 		authorizationURL,
 		tokenURL,
 		clientID,
 		clientSecret,
 		callbackURL,
+		state: true,
+		pkce: usePkce ? true : false,
 		passReqToCallback: true,
 	}, async (req, token, secret, profile, done) => {
 		const { id, displayName, email, email_verified } = profile;
@@ -132,6 +136,7 @@ OAuth.loadStrategies = async (strategies) => {
 		registerLabel,
 		faIcon,
 		iconUrl,
+		usePkce,
 	}) => {
 		const hasCustomIcon = Boolean(iconUrl);
 		const fallbackIcon = faIcon || 'fa-right-to-bracket';
@@ -140,6 +145,7 @@ OAuth.loadStrategies = async (strategies) => {
 
 		return {
 			name,
+			checkState: !usePkce,
 			url: `/auth/${name}`,
 			callbackURL: `/auth/${name}/callback`,
 			icon: fallbackIcon,
@@ -292,14 +298,18 @@ OAuth.login = async (payload, req) => {
 };
 
 OAuth.assignGroups = async ({ user, profile }) => {
-	if (!profile.roles || !Array.isArray(profile.roles)) {
+	const oauthRoles = profile.roles || [];
+	if (!Array.isArray(oauthRoles)) {
+		winston.verbose(`[plugin/sso-oauth2-multiple] roles should be an array, got ${oauthRoles}`);
 		return;
 	}
-
+	if (!profile.roles) {
+		winston.verbose('[plugin/sso-oauth2-multiple] no roles claim from provider, removing user from all mapped groups');
+	}
 	const { uid } = user;
 	const associations = await OAuth.getAssociations();
 	const { toJoin, toLeave } = associations.reduce((memo, { role, group }) => {
-		if (profile.roles.includes(role)) {
+		if (oauthRoles.includes(role)) {
 			memo.toJoin.push(group);
 		} else {
 			memo.toLeave.push(group);
@@ -308,11 +318,13 @@ OAuth.assignGroups = async ({ user, profile }) => {
 		return memo;
 	}, { toJoin: [], toLeave: [] });
 	if (toLeave.length) {
-		winston.verbose(`[plugins/sso-auth0] uid ${uid} now leaving ${toLeave.length} these user groups: ${toLeave.join(', ')}`);
+		winston.verbose(`[plugin/sso-oauth2-multiple] uid ${uid} now leaving ${toLeave.length} these user groups: ${toLeave.join(', ')}`);
+		await groups.leave(toLeave, uid);
 	}
-	await groups.leave(toLeave, uid);
-	await groups.join(toJoin, uid);
-	winston.verbose(`[plugins/sso-auth0] uid ${uid} now a part of ${toJoin.length} these user groups: ${toJoin.join(', ')}`);
+	if (toJoin.length) {
+		await groups.join(toJoin, uid);
+		winston.verbose(`[plugin/sso-oauth2-multiple] uid ${uid} now a part of ${toJoin.length} these user groups: ${toJoin.join(', ')}`);
+	}
 };
 
 OAuth.updateProfile = async (uid, profile) => {

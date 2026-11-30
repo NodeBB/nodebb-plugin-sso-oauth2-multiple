@@ -1,6 +1,6 @@
 {
   "name": "nodebb-plugin-sso-oauth2-multiple",
-  "version": "2.0.0",
+  "version": "2.1.4",
   "description": "NodeBB Multiple OAuth2 SSO",
   "main": "library.js",
   "repository": {
@@ -31,8 +31,6 @@
   "readme": "",
   "readmeFilename": "README.md",
   "dependencies": {
-    "async": "^3.2.0",
-    "node-fetch": "^2",
     "passport-oauth": "~1.0.0"
   },
   "nbbpm": {
@@ -40,10 +38,10 @@
   },
   "devDependencies": {
     "@commitlint/config-angular": "21.1.0",
-    "eslint": "10.11.0",
+    "eslint": "10.16.0",
     "eslint-config-nodebb": "^2.0.3",
     "husky": "9.1.7",
-    "lint-staged": "17.5.1"
+    "lint-staged": "17.6.3"
   },
   "husky": {
     "hooks": {

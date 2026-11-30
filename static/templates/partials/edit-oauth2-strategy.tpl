@@ -15,14 +15,15 @@
 			</div>
 
 			<div class="mb-3">
-				<label class="form-label" for="domain">Domain</label>
+				<label class="form-label" for="domain">Issuer URL</label>
 				<div class="input-group">
-					<input type="text" id="domain" name="domain" title="domain" class="form-control" placeholder="foo.example.org">
+					<input type="text" id="domain" name="domain" title="domain" class="form-control" placeholder="https://foo.example.org">
 					<span class="input-group-text text-success d-none" id="discovery-success">&check;</span>
 					<span class="input-group-text text-warning d-none" id="discovery-failure">&cross;</span>
 				</div>
 				<p class="form-text">
-					<strong>Optional</strong> — fill in a domain to automatically discover the URLs if provided by the server.
+					<strong>Optional</strong> — fill in the Issuer URL to automatically discover the endpoints if supported by the server.
+					(e.g. <code>https://example.org</code>)
 				</p>
 			</div>
 
@@ -123,7 +124,16 @@
 				<div class="row">
 					<div class="col-sm-6">
 						<div class="form-check form-switch mb-3">
-							<input type="checkbox" class="form-check-input" id="usernameViaEmail" name="usernameViaEmail" {{{ if (./usernameViaEmail == "1") }}}checked{{{ end }}}>
+							<input type="checkbox" class="form-check-input" id="usePkce" name="usePkce" {{{ if (./usePkce == "1") }}}checked{{{ end }}}>
+							<label for="usePkce" class="form-check-label">Use PKCE (<code>code_challenge</code>)</label>
+						</div>
+						<p class="form-text">
+							Enable this if your provider requires PKCE for the authorization code flow
+							(e.g. Microsoft Entra ID, Google). Most modern OpenID Connect providers accept it.
+						</p>
+
+						<div class="form-check form-switch mb-3">
+							<input type="checkbox" class="form-check-input" id="usernameViaEmail" name="usernameViaEmail" {{{ if (./usernameViaEmail == "1") }}}checked{{{ end }}}}
 							<label for="usernameViaEmail" class="form-check-label">Fall back to email as username if no username available (e.g. <code><strong>username</strong>@example.org</code>).</label>
 						</div>
 
