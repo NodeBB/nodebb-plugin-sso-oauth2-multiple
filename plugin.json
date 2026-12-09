@@ -10,7 +10,10 @@
 		{ "hook": "filter:admin.header.build", "method": "addAdminNavigation" },
 		{ "hook": "static:user.delete", "method": "deleteUserData" },
 		{ "hook": "filter:user.whitelistFields", "method": "whitelistFields" },
-		{ "hook": "filter:auth.init", "method": "loadStrategies" }
+		{ "hook": "filter:user.logout", "method": "handleLogout" },
+		{ "hook": "filter:auth.init", "method": "loadStrategies" },
+		{ "hook": "filter:auth.options", "method": "silentLoginOptions" },
+		{ "hook": "filter:config.get", "method": "addSilentLoginConfig" }
 	],
 	"modules": {
 		"../admin/plugins/sso-oauth2-multiple.js": "./static/lib/admin.js"
