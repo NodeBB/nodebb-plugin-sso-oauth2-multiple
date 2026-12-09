@@ -13,6 +13,7 @@ const utils = nodebb.require('./src/utils');
 const slugify = nodebb.require('./src/slugify');
 const authenticationController = nodebb.require('./src/controllers/authentication');
 const routeHelpers = nodebb.require('./src/routes/helpers');
+const controllerHelpers = nodebb.require('./src/controllers/helpers');
 
 const OAuth = module.exports;
 
@@ -21,6 +22,39 @@ OAuth.init = async (params) => {
 	const controllers = require('./lib/controllers');
 
 	routeHelpers.setupAdminPageRoute(router, '/admin/plugins/sso-oauth2-multiple', controllers.renderAdminPage);
+
+	// Plugin routes come before NodeBB's SSO callbacks: a refused silent login (no session on the provider)
+	// goes back to the page, still signed out, instead of the error page
+	router.get('/auth/:strategy/callback', (req, res, next) => {
+		if (!req.query.error || !req.session.oauthSilentLogin) {
+			return next();
+		}
+		delete req.session.oauthSilentLogin;
+		const target = req.session.next || '/';
+		delete req.session.next;
+		controllerHelpers.redirect(res, target);
+	});
+};
+
+// Silent login asked by the theme (?silent=1) when a provider session is open: no provider screen at all
+OAuth.silentLoginOptions = async (data) => {
+	const { req, opts } = data;
+	if (req.query.silent === '1') {
+		opts.prompt = 'none';
+		req.session.oauthSilentLogin = true;
+	} else {
+		delete req.session.oauthSilentLogin;
+	}
+	return data;
+};
+
+// What the theme needs for the silent login: the provider's origin (for its /session/check) and the login route.
+// Only when a single strategy is enabled, as for the logout.
+let silentLogin = null;
+
+OAuth.addSilentLoginConfig = async (config) => {
+	config.oauthSilentLogin = silentLogin;
+	return config;
 };
 
 OAuth.addRoutes = async ({ router, middleware }) => {
@@ -77,6 +111,17 @@ OAuth.loadStrategies = async (strategies) => {
 
 	let configured = await OAuth.listStrategies(true);
 	configured = configured.filter(obj => obj.enabled);
+	silentLogin = null;
+	if (configured.length === 1) {
+		try {
+			silentLogin = {
+				issuer: new URL(configured[0].authUrl).origin,
+				loginUrl: `/auth/${configured[0].name}`,
+			};
+		} catch (err) {
+			winston.error(`[plugin/sso-oauth2-multiple] Invalid authorization url for strategy ${configured[0].name}: ${err.message}`);
+		}
+	}
 
 	const configs = configured.map(({
 		name,
