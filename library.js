@@ -106,7 +106,7 @@ OAuth.loadStrategies = async (strategies) => {
 				handle: displayName,
 				email,
 				email_verified,
-			});
+			}, req);
 			winston.verbose(`[plugin/sso-oauth2-multiple] Successful login to uid ${user.uid} via ${name} (remote id ${id})`);
 			await authenticationController.onSuccessfulLogin(req, user.uid);
 			await OAuth.assignGroups({ provider: name, user, profile });
@@ -216,14 +216,14 @@ OAuth.getAssociations = async () => {
 	}));
 };
 
-OAuth.login = async (payload) => {
+OAuth.login = async (payload, req) => {
 	let uid = await OAuth.getUidByOAuthid(payload.name, payload.oAuthid);
 	if (uid !== null) {
 		// Existing User
 		return ({ uid });
 	}
 
-	const { trustEmailVerified } = await OAuth.getStrategy(payload.name);
+	const { trustEmailVerified, usernameFallbackPrefix } = await OAuth.getStrategy(payload.name);
 	const { email } = payload;
 	const email_verified =
 		parseInt(trustEmailVerified, 10) &&
@@ -236,10 +236,26 @@ OAuth.login = async (payload) => {
 	}
 
 	if (!uid) {
-		// New user
-		uid = await user.create({
-			username: payload.handle,
-		});
+		// Register new user (allow registration interstitial)
+		// https://community.nodebb.org/topic/9077/creating-a-registration-interstitial
+		req.session.registration = req.session.registration || {};
+		req.session.registration.ssoUsername = payload.handle;
+		try{
+			uid = await user.create({
+				username: payload.handle,
+			});
+		} catch (err){
+			if (!usernameFallbackPrefix) {
+				throw err;
+			}
+			const suffix = Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
+			const username = usernameFallbackPrefix+suffix;
+			winston.verbose(`[plugin/sso-oauth2-multiple] unsuitable username '${payload.handle}': ${err}`);
+			winston.verbose(`[plugin/sso-oauth2-multiple] fallback to '${username}'`);
+			uid = await user.create({ username });
+			req.session.registration.ssoFallback = true;
+		}
+		req.session.registration.uid = uid;
 
 		// Automatically confirm user email
 		if (email) {
