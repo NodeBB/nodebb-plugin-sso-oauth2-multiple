@@ -152,6 +152,14 @@
 							<input type="checkbox" class="form-check-input" id="syncPicture" name="syncPicture" {{{ if (./syncPicture == "1") }}}checked{{{ end }}}>
 							<label for="syncPicture" class="form-check-label">Picture</label>
 						</div>
+						<div class="mb-3">
+							<label class="form-label" for="usernameFallbackPrefix">Username Fallback Prefix</label>
+							<input type="text" id="usernameFallbackPrefix" name="usernameFallbackPrefix" title="Username Fallback Prefix" class="form-control" placeholder="e.g. user-" value="{./usernameFallbackPrefix}">
+							<p class="form-text">
+								Set this prefix to fallback to a random username if the <code>username</code> provided by the issuer is invalid or already taken, instead of failing.
+								A random hex suffix will be appended automatically (e.g. <code>user-a1f2be</code>).
+							</p>
+						</div>
 					</div>
 				</div>
 			</details>
